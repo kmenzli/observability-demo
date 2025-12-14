@@ -1,0 +1,53 @@
+services:
+  #my-zipkin:
+    #image: 'openzipkin/zipkin:latest'
+    #ports:
+      #- '9411:9411'
+  my-prometheus:
+    image: prom/prometheus
+    container_name: my-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+
+  my-tempo:
+    image: grafana/tempo:2.5.0
+    container_name: my-tempo
+    command: ["--config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./docker/tempo/tempo.yml:/etc/tempo/tempo.yaml:ro
+      - ./docker/tempo/tempo-data:/tmp/tempo
+    ports:
+      - "3200:3200" # Tempo
+      - "9411:9411" #Zipkin
+  my-loki:
+    image: grafana/loki:main
+    container_name: my-loki
+    command: ["--config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "3100:3100"
+  my-grafana:
+    image: grafana/grafana
+    container_name: my-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./docker/grafana:/etc/grafana/provisioning/datasources:ro
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=password
+
+  product-service:
+    build: .
+    container_name: product-service
+    restart: always
+    depends_on:
+      - my-tempo
+      - my-prometheus
+      - my-loki
+    ports:
+      - "8081:8081"
+

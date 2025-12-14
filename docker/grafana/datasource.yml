@@ -1,0 +1,61 @@
+apiVersion: 1
+
+datasources:
+  ##########################################
+  # 1. Prometheus datasource
+  ##########################################
+  - name: My-Prometheus
+    type: prometheus
+    access: proxy
+    url: http://my-prometheus:9090
+    editable: false
+    jsonData:
+      httpMethod: POST
+      exemplarTraceIdDestination:
+        - name: trace_id
+          datasourceUid: tempo
+
+  ##########################################
+  # 2. Loki datasource
+  ##########################################
+  - name: My-Loki
+    type: loki
+    uid: loki
+    access: proxy
+    url: http://my-loki:3100
+    baseAuth: false
+    isDefault: true
+    version: 1
+    editabe: false
+    apiVersion: 1
+    jsonData:
+      # Permet de lier les logs aux traces Tempo
+      derivedFields:
+        - datasourceUid: tempo
+          matcherRegex: \[.+,(.+?),]
+          name: TraceID
+          url: $${__value.raw}
+
+  ##########################################
+  # 3. Tempo datasource
+  ##########################################
+  - name: My-Tempo
+    type: tempo
+    orgId: 1
+    url: http://my-tempo:3200
+    access: proxy
+    basicAuth: false
+    isDefault: false
+    version: 1
+    editable: false
+    apiVersion: 1
+    uid: tempo
+    jsonData:
+      httpMethod: GET
+      tracesToLogs:
+        datasourceUid: 'loki'     # liaison traces -> log
+        nodeGraph:
+          enable: true
+        # Ligne suivante indispensable si tu veux relier traceId dans Loki
+        mapTraceId: true
+
